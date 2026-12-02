@@ -255,16 +255,21 @@ public class OutboxRelayShould
         var entry = MakeEntry(id: 3, type: "Orders.Events.OrderCreated", retryCount: 0);
         var store = new CapturingStubOutboxStore([entry]);
         var transport = new ThrowingTransport(new InvalidOperationException("broker down"));
-        var relay = BuildRelay(store, CreateDispatcher(transport), new OutboxOptions { MaxRetries = 3 });
+        using var spy = new SpyLoggerProvider();
+        using var loggerFactory = new LoggerFactory([spy]);
+        var relay = BuildRelay(
+            store, CreateDispatcher(transport), new OutboxOptions { MaxRetries = 3 }, loggerFactory.CreateLogger<OutboxRelay>());
 
         // Act
         await relay.ProcessPendingAsync(CancellationToken.None);
 
-        // Assert
+        // Assert -- a transport's failure is no listener's, and it is the entry's first attempt
         store.RetriesIncremented.Should().ContainSingle().Which.Should().Be(3L);
         store.ResolvedClaimTokens.Should().Equal("token-3");
         store.MarkedFailed.Should().BeEmpty();
         store.MarkedSent.Should().BeEmpty();
+        spy.Entries.Should().ContainSingle(e => e.EventId.Id == 324)
+            .Which.Message.Should().Contain("(none)").And.Contain("attempt 1").And.Contain(entry.MessageId);
     }
 
     [TestMethod]
@@ -434,7 +439,7 @@ public class OutboxRelayShould
         await relay.ProcessPendingAsync(CancellationToken.None);
 
         // Assert -- the send failure names the listener's exception; the disposal failure is logged on its own
-        spy.Entries.Should().ContainSingle(e => e.Message.StartsWith("Failed to send outbox entry", StringComparison.Ordinal))
+        spy.Entries.Should().ContainSingle(e => e.EventId.Id == 324)
             .Which.Exception.Should().BeSameAs(listenerFailure);
         store.RetriesIncremented.Should().Equal(22L);
         AssertScopeDisposeFailureLogged(spy, entry);

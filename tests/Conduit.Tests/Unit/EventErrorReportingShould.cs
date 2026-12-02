@@ -26,6 +26,25 @@ public class EventErrorReportingShould
     }
 
     [TestMethod]
+    public void CarryTheFailedListenersTypes()
+    {
+        // Arrange
+        var inner1 = new InvalidOperationException("listener 1 failed");
+        var inner2 = new ArgumentException("listener 2 failed");
+
+        // Act
+        var named = new EventListenerException(
+            "One or more listeners failed",
+            [inner1, inner2],
+            ["Orders.A", "Orders.B"]);
+        var unnamed = new EventListenerException("One or more listeners failed", [inner1, inner2]);
+
+        // Assert
+        named.ListenerTypes.Should().Equal("Orders.A", "Orders.B");
+        unnamed.ListenerTypes.Should().BeEmpty();
+    }
+
+    [TestMethod]
     public void ChainTheFirstListenerExceptionAsInnerException()
     {
         // Arrange

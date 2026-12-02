@@ -145,7 +145,8 @@ public sealed partial class OutboxRelay(
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                LogSendFailed(logger, entry.Id, entry.Type, entry.RetryCount, ex);
+                OutboxLog.DeliveryFailed(
+                    logger, entry.Id, entry.Type, entry.MessageId, entry.RetryCount + 1, OutboxLog.ListenersOf(ex), ex);
 
                 if (entry.RetryCount + 1 >= options.Value.MaxRetries)
                 {
@@ -235,9 +236,6 @@ public sealed partial class OutboxRelay(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Outbox relay sweep failed")]
     private static partial void LogSweepFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to send outbox entry {EntryId} (type: {Type}, retry: {RetryCount})")]
-    private static partial void LogSendFailed(ILogger logger, long entryId, string type, int retryCount, Exception exception);
 
     // EventId 320 is a contract: a host's alerting may key on it. Never renumber it.
     [LoggerMessage(EventId = 320, EventName = "OutboxRetriesExhausted", Level = LogLevel.Error,

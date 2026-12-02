@@ -1,3 +1,4 @@
+using Conduit.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace Conduit.Durability.Runtime.Outbox;
@@ -25,4 +26,21 @@ internal static partial class OutboxLog
     [LoggerMessage(EventId = 323, EventName = "OutboxObservationFailed", Level = LogLevel.Warning,
         Message = "An observer failed to record {Observation} for outbox entry {EntryId}. The entry's outcome stands")]
     public static partial void ObservationFailed(ILogger logger, string observation, long entryId, Exception exception);
+
+    /// <summary>
+    /// One attempt to deliver the entry failed, from the flush or the relay. <paramref name="messageId"/> is the entry's
+    /// own, the id <c>OutboxRetriesExhausted</c> (320) names, not the attempt's dispatch id; <paramref name="attempt"/>
+    /// counts from 1.
+    /// </summary>
+    [LoggerMessage(EventId = 324, EventName = "OutboxDeliveryFailed", Level = LogLevel.Warning,
+        Message = "Outbox entry {EntryId} (type: {Type}, message: {MessageId}) failed delivery attempt {Attempt}; " +
+            "failed listeners: {Listeners}")]
+    public static partial void DeliveryFailed(
+        ILogger logger, long entryId, string type, string messageId, int attempt, string listeners, Exception exception);
+
+    /// <summary>The failed listeners' type names, comma-separated; "(none)" when the failure was not a listener's.</summary>
+    public static string ListenersOf(Exception exception)
+        => exception is EventListenerException { ListenerTypes.Count: > 0 } listenerFailure
+            ? string.Join(", ", listenerFailure.ListenerTypes.Distinct(StringComparer.Ordinal))
+            : "(none)";
 }

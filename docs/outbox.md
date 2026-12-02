@@ -334,6 +334,15 @@ when it starts, so the series exists from its first export rather than from the 
 OpenTelemetry counter exports nothing until it is recorded); a real exhaustion is a separate, tagged series.
 Once the cause is fixed, [retry the entries](#retrying-failed-entries).
 
+Every failed delivery before that, from the post-commit flush or the relay, logs one Warning with `EventId`
+**324** (`OutboxDeliveryFailed`), carrying the failure as its exception. Its structured fields are the entry id
+(`EntryId`), type (`Type`), the entry's message id (`MessageId`, the one 320 names; a listener's own
+`MessageContext.Current.MessageId` is a new id on every attempt), the attempt (`Attempt`, counting from 1: the flush
+is always attempt 1) and the failed listeners (`Listeners`: the full type name of each listener that threw,
+comma-separated, from `EventListenerException.ListenerTypes`; `(none)` when the failure was not a listener's, such
+as a transport's). A listener has no need to log its own failure for the outbox: the attempt's line names it, and
+the entry's row holds the event it was about.
+
 ## Retrying failed entries
 
 A Failed entry is the only copy of a message that never reached its listeners or broker, so it stays in the

@@ -338,7 +338,7 @@ public class OutboxCaptureShould
             scopeFactory, CreateDispatcher(), spy.CreateLogger("outbox"), messages, CancellationToken.None);
 
         // Assert -- the flush failure names the listener's exception; the disposal failure is logged on its own
-        spy.Entries.Should().ContainSingle(e => e.Message.StartsWith("Failed to flush outbox entry", StringComparison.Ordinal))
+        spy.Entries.Should().ContainSingle(e => e.EventId.Id == 324)
             .Which.Exception.Should().BeSameAs(listenerFailure);
         store.RetriesIncremented.Should().Equal(10L);
         AssertScopeDisposeFailureLogged(spy, entryId: 10, type: "MyApp.Events.OrderPlaced");

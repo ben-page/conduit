@@ -11,12 +11,28 @@ namespace Conduit.Exceptions;
 /// </summary>
 public sealed class EventListenerException(
     string message,
-    IReadOnlyList<Exception> listenerExceptions) : Exception(message, FirstOf(listenerExceptions))
+    IReadOnlyList<Exception> listenerExceptions,
+    IReadOnlyList<string> listenerTypes) : Exception(message, FirstOf(listenerExceptions))
 {
+    /// <summary>
+    /// Creates the exception without the failed listeners' types: <see cref="ListenerTypes"/> is empty.
+    /// </summary>
+    public EventListenerException(string message, IReadOnlyList<Exception> listenerExceptions)
+        : this(message, listenerExceptions, [])
+    {
+    }
+
     /// <summary>
     /// The exceptions thrown by individual listeners.
     /// </summary>
     public IReadOnlyList<Exception> ListenerExceptions => listenerExceptions;
+
+    /// <summary>
+    /// The full type name of each listener that failed, in <see cref="ListenerExceptions"/>' order; empty when the
+    /// thrower named none.
+    /// </summary>
+    public IReadOnlyList<string> ListenerTypes { get; } =
+        listenerTypes ?? throw new ArgumentNullException(nameof(listenerTypes));
 
     // Runs in the base constructor call, before any other use of the list: the guard must be here, or a null list is
     // a NullReferenceException from the constructor

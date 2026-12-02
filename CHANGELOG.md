@@ -40,6 +40,12 @@ The first public preview. The entries below are the changes since the earlier, u
 
 ### Changed
 
+- Outbox: every failed delivery, from the post-commit flush or the relay, logs one Warning, `EventId` 324
+  `OutboxDeliveryFailed`, with the entry id, type, the entry's message id, the attempt and the failed listeners as
+  structured fields. It replaces the relay's "Failed to send outbox entry ..." and the flush's "Failed to flush outbox
+  entry ..." lines, which had no event id and named neither the message id nor the listener. The listeners come from
+  `EventListenerException.ListenerTypes`, new: the full type name of each listener that failed, which the generated
+  mediator now fills (the two-argument constructor leaves it empty).
 - The dispatch envelope leaves an absent member off the wire instead of sending null: `error` on a success, and an
   error's `details`, `type`, `data` and `reference`, and a detail's `field`, when they are empty. The TypeScript client's
   `DispatchResult.error`, `ConduitError` and `ConduitErrorDetail` lose their `| null`. `data` is always written, so a

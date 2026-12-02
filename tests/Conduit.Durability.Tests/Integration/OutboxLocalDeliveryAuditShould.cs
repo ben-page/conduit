@@ -14,6 +14,7 @@ using Conduit.Persistence.Sqlite;
 using Conduit.Runtime;
 using Conduit.TestUtils;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using System.Globalization;
@@ -110,6 +111,49 @@ public class OutboxLocalDeliveryAuditShould
     }
 
     [TestMethod]
+    public async Task LogEachFailedDeliveryOnceWithItsListenerTypeMessageIdAndAttempt()
+    {
+        // Arrange — the listener throws on the flush's delivery and again on the relay's
+        using var spy = new SpyLoggerProvider();
+        await using var connectionFactory = new StubConnectionFactory();
+        await using var host = await StartHostAsync(connectionFactory, new SpyTransport(), spy);
+        var mediator = host.GetRequiredService<IMediator>();
+        var probe = host.GetRequiredService<ListenerProbe>();
+        probe.ThrowOnNextCalls(2);
+
+        // Act
+        await connectionFactory.BeginTransactionAsync();
+        _ = await mediator.ExecuteAsync(new RecordAuditCommand("failed twice"), CancellationToken.None);
+        await connectionFactory.CommitAsync();
+        await host.GetRequiredService<IOutboxFlusher>().FlushAsync(CancellationToken.None);
+        await WaitForRetryReleasedAsync(connectionFactory);
+
+        var relay = new OutboxRelay(
+            host.GetRequiredService<IServiceScopeFactory>(),
+            host.GetRequiredService<TransportDispatcher>(),
+            Options.Create(new OutboxOptions { GracePeriod = TimeSpan.Zero, AutoCreateTable = false }),
+            host.GetRequiredService<ILogger<OutboxRelay>>());
+        await relay.ProcessPendingAsync(CancellationToken.None);
+
+        // Assert — one line per attempt, each naming the entry's own message id, not the attempt's dispatch id
+        var (outboxMessageId, _) = await ReadOutboxIdsAsync(connectionFactory);
+        var failures = spy.Entries.Where(e => e.EventId.Id == 324).ToList();
+        failures.Should().HaveCount(2);
+        foreach (var failure in failures)
+        {
+            failure.EventId.Name.Should().Be("OutboxDeliveryFailed");
+            failure.Level.Should().Be(LogLevel.Warning);
+            failure.Exception.Should().BeOfType<EventListenerException>();
+            failure.Message.Should().Contain(typeof(AuditTrailEvent).FullName)
+                .And.Contain(outboxMessageId)
+                .And.Contain(typeof(AuditTrailListener).FullName);
+        }
+
+        failures[0].Message.Should().Contain("attempt 1");
+        failures[1].Message.Should().Contain("attempt 2");
+    }
+
+    [TestMethod]
     public async Task CauseAListenersNestedDispatchByItsDeliveryRow()
     {
         // Arrange
@@ -160,7 +204,8 @@ public class OutboxLocalDeliveryAuditShould
         record.CausationId.Should().Be("m-2");
     }
 
-    private static async Task<TestWebHost> StartHostAsync(StubConnectionFactory connectionFactory, SpyTransport spyTransport)
+    private static async Task<TestWebHost> StartHostAsync(
+        StubConnectionFactory connectionFactory, SpyTransport spyTransport, SpyLoggerProvider? spy = null)
     {
         var store = new DbConnectionOutboxStore(connectionFactory, new SqliteDialect());
         await store.EnsureTableExistsAsync(CancellationToken.None);
@@ -184,6 +229,10 @@ public class OutboxLocalDeliveryAuditShould
             builder.Services.AddSingleton<IConduitConnectionFactory>(connectionFactory);
             builder.Services.AddSingleton<ListenerProbe>();
             builder.Services.AddSingleton<IConduitTransport>(spyTransport);
+            if (spy is not null)
+            {
+                builder.Logging.AddProvider(spy);
+            }
         });
     }
 

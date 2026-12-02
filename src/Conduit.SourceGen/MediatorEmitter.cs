@@ -523,6 +523,7 @@ public static class MediatorEmitter
         sb.AppendLine("    private async Task PublishLocalAsync(IServiceProvider serviceProvider, IEvent @event, CancellationToken cancellationToken)");
         sb.AppendLine("    {");
         sb.AppendLine("        var exceptions = new List<Exception>();");
+        sb.AppendLine("        var failedListenerTypes = new List<string>();");
         sb.AppendLine($"        switch ({RuntimeTypeName("@event")})");
         sb.AppendLine("        {");
 
@@ -556,6 +557,7 @@ public static class MediatorEmitter
             sb.AppendLine($"                            {EmitConstants.MessageContext_Observe}(new {EmitConstants.HandlerFailed}(ex.Message, ex.GetType().FullName ?? ex.GetType().Name));");
             sb.AppendLine($"                            ConduitRuntime.LogListenerFailure(logger, listener.GetType().Name, ex);");
             sb.AppendLine($"                            exceptions.Add(ex);");
+            sb.AppendLine($"                            failedListenerTypes.Add(__listenerType);");
             sb.AppendLine($"                        }}");
             sb.AppendLine($"                    }}");
 
@@ -576,7 +578,8 @@ public static class MediatorEmitter
         sb.AppendLine("        {");
         sb.AppendLine("            throw new Conduit.Exceptions.EventListenerException(");
         sb.AppendLine("                $\"One or more listeners failed for event '{@event.GetType().FullName}'. See logs for details.\",");
-        sb.AppendLine("                exceptions);");
+        sb.AppendLine("                exceptions,");
+        sb.AppendLine("                failedListenerTypes);");
         sb.AppendLine("        }");
         sb.AppendLine("    }");
         sb.AppendLine();

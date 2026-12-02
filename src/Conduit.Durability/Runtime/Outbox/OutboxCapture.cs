@@ -24,7 +24,7 @@ namespace Conduit.Durability.Runtime.Outbox;
 /// the pre-outbox path) when no ambient database transaction is present, because a captured
 /// envelope can only be persisted — and thus delivered — through the handler's transaction.
 /// </remarks>
-public sealed partial class OutboxCapture : IOutboundInterceptor, IOutboxFlusher
+public sealed class OutboxCapture : IOutboundInterceptor, IOutboxFlusher
 {
     private readonly TransportDispatcher transportDispatcher;
     private readonly IConduitConnectionFactory connectionFactory;
@@ -268,9 +268,16 @@ public sealed partial class OutboxCapture : IOutboundInterceptor, IOutboxFlusher
                 catch (Exception exception)
 #pragma warning restore CA1031
                 {
-                    LogFlushSendFailed(logger, entry.Id, written.Envelope.Type, exception);
-
                     // A by-id claim takes only a never-attempted entry, so this failure is its first.
+                    OutboxLog.DeliveryFailed(
+                        logger,
+                        entry.Id,
+                        written.Envelope.Type,
+                        written.MessageId,
+                        attempt: 1,
+                        OutboxLog.ListenersOf(exception),
+                        exception);
+
                     if (!await store.IncrementRetryAsync(
                         entry.Id,
                         entry.ClaimToken,
@@ -293,7 +300,4 @@ public sealed partial class OutboxCapture : IOutboundInterceptor, IOutboxFlusher
             MessageContext.RestoreContext(previousContext);
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to flush outbox entry {EntryId} (type: {Type}), leaving for relay")]
-    private static partial void LogFlushSendFailed(ILogger logger, long entryId, string type, Exception exception);
 }
