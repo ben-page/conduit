@@ -159,7 +159,7 @@ public class SqlServerDialectShould
             UPDATE conduit_outbox
             SET Status = @ClaimingStatus, ClaimedAt = @ClaimedAt, ClaimToken = @ClaimToken
             WHERE Id IN (
-                SELECT Id FROM conduit_outbox WITH (ROWLOCK, UPDLOCK, READPAST)
+                SELECT Id FROM conduit_outbox WITH (ROWLOCK, UPDLOCK)
                 WHERE MessageId IN ({0})
                   AND (Status = @PendingStatus OR (Status = @ClaimingStatus AND ClaimedAt <= @ClaimCutoff))
                   AND RetryCount = 0

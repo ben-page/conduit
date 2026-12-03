@@ -7,7 +7,8 @@ namespace Conduit.Persistence.SqlServer;
 
 /// <summary>
 /// SQL Server engine dialect. Concurrent claiming pins <c>SET TRANSACTION ISOLATION LEVEL READ COMMITTED</c>
-/// beside the <c>WITH (ROWLOCK, UPDLOCK, READPAST)</c> table hint, plus <c>TOP (@BatchSize)</c> on the inner row-selection subquery. The persistence
+/// beside the relay's <c>WITH (ROWLOCK, UPDLOCK, READPAST)</c> table hint, plus <c>TOP (@BatchSize)</c> on its inner
+/// row-selection subquery; the flush's claim by message id reads <c>WITH (ROWLOCK, UPDLOCK)</c>. The persistence
 /// stores write timestamps as round-trippable ISO 8601 text and read them back with
 /// <c>reader.GetString(...)</c>, so timestamp columns are <c>NVARCHAR(MAX)</c> and
 /// <see cref="TimestampDbType"/> is <see cref="DbType.String"/>. A native <c>DATETIME2</c> column
@@ -194,14 +195,16 @@ public sealed class SqlServerDialect : ISqlDialect
     }
 
     /// <inheritdoc/>
-    // The claim sets READ COMMITTED itself, ahead of the UPDATE, for three reasons:
-    //  - READPAST is accepted only under READ COMMITTED or REPEATABLE READ; any other level raises SQL error 650.
-    //  - A pooled session keeps the level its last transaction set (measured on SQL Server 2022 with
-    //    Microsoft.Data.SqlClient 7.1.1: SqlServerPooledSessionShould), and a host's own Snapshot
-    //    transactions leave one behind.
-    //  - After a claim the session still reads the level it carried (SqlServerClaimIsolationShould), so the
-    //    connection goes back to the pool at that level. The likely reason (inferred, not measured): SqlClient
-    //    sends a parameterized command through sp_executesql, and a SET inside it reverts on return.
+    // No READPAST, unlike the relay's claim: the flush claims only the rows its own command has just committed, and a
+    // row another session holds for a moment is still its to claim. A relay sweep reads every Pending row through an
+    // update lock while it checks the row's grace period, and so does a concurrent flush whose plan scans the table;
+    // READPAST skipped the row under either, the claim returned nothing, and the entry waited out the relay's grace
+    // period (SqlServerFlushClaimShould). Exclusivity is the UPDATE's: a row the relay has claimed is Claiming, which the
+    // predicate refuses once its lock is gone.
+    // The claim sets READ COMMITTED itself, ahead of the UPDATE, as the relay's does: a pooled session keeps the level its
+    // last transaction set (SqlServerPooledSessionShould), a host's own Snapshot transactions leave one behind, and the
+    // claim's locking is written for READ COMMITTED. The session still reads its carried level after the claim
+    // (SqlServerClaimIsolationShould).
     public string BuildClaimByIdsSql(IClaimableTableSchema schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
@@ -213,7 +216,7 @@ public sealed class SqlServerDialect : ISqlDialect
             UPDATE {0}
             SET {3} = @ClaimingStatus, {5} = @ClaimedAt, {6} = @ClaimToken
             WHERE {1} IN (
-                SELECT {1} FROM {0} WITH (ROWLOCK, UPDLOCK, READPAST)
+                SELECT {1} FROM {0} WITH (ROWLOCK, UPDLOCK)
                 WHERE {2} IN ({{0}})
                   AND ({3} = @PendingStatus OR ({3} = @ClaimingStatus AND {5} <= @ClaimCutoff))
                   AND {7} = 0

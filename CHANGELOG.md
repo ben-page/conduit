@@ -142,6 +142,8 @@ The first public preview. The entries below are the changes since the earlier, u
     it had just claimed, rather than leaving them undelivered until `ClaimTimeout`.
   - The tables are created before the relay and the inbox cleanup make their first pass, the outbox's queries have
     indexes, and a second `AddOutbox` or `AddInbox` (another module's) registers nothing twice.
+  - On SQL Server the post-commit flush delivers an entry that a relay sweep or another flush was reading at the moment
+    of its claim; before, its claim skipped the row (`READPAST`) and the entry waited out the relay's grace period.
 - **Inbox**
   - A failed dispatch releases its inbox record, so the broker's redelivery or a dead-letter replay runs instead of
     being discarded as a duplicate.
