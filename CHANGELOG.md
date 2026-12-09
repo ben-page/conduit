@@ -158,6 +158,10 @@ The first public preview. The entries below are the changes since the earlier, u
   - On SQL Server every connection Conduit opens runs `SET NOCOUNT OFF`, so a server whose `user options` include
     `NOCOUNT` no longer makes the outbox resend sent entries and jobs run again.
 - **Jobs**
+  - On SQL Server the claim writes through its `READPAST` read, never through a second read of the table matched to its
+    ids: SQL Server could run that read first, with no `READPAST`, and the claim was then chosen as a deadlock victim
+    against a run being materialized or a second claim (seen at a host's start, when every run-at-start schedule
+    materializes and claims at once). The outbox relay's claim, the same statement, is fixed with it.
   - A run's terminal write is guarded by its claim token, and a heartbeat that cannot renew its claim cancels the run
     once the claim could be taken over, so a stalled host's late outcome never lands on another host's run.
   - A run cancelled before it started is never dispatched.

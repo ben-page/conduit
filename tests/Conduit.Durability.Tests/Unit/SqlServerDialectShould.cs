@@ -137,15 +137,15 @@ public class SqlServerDialectShould
 
         sql.Should().Be("""
             SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
-            UPDATE conduit_outbox
-            SET Status = @ClaimingStatus, ClaimedAt = @ClaimedAt, ClaimToken = @ClaimToken
-            WHERE Id IN (
-                SELECT TOP (@BatchSize) Id FROM conduit_outbox WITH (ROWLOCK, UPDLOCK, READPAST)
+            WITH due AS (
+                SELECT TOP (@BatchSize) Status, ClaimedAt, ClaimToken FROM conduit_outbox WITH (ROWLOCK, UPDLOCK, READPAST)
                 WHERE (Status = @PendingStatus OR (Status = @ClaimingStatus AND ClaimedAt <= @ClaimCutoff))
                   AND CreatedAt <= @GraceCutoff
                   AND NextAttemptAt <= @Now
                 ORDER BY Id
             )
+            UPDATE due
+            SET Status = @ClaimingStatus, ClaimedAt = @ClaimedAt, ClaimToken = @ClaimToken
             """);
     }
 

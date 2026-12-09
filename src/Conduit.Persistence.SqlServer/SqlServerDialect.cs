@@ -167,6 +167,10 @@ public sealed class SqlServerDialect : ISqlDialect
     //  - After a claim the session still reads the level it carried (SqlServerClaimIsolationShould), so the
     //    connection goes back to the pool at that level. The likely reason (inferred, not measured): SqlClient
     //    sends a parameterized command through sp_executesql, and a SET inside it reverts on return.
+    // The UPDATE writes through the READPAST read itself (a CTE over the one reference to the table), never through a second
+    // read of the table matched to its ids: SQL Server may run that second read first, with no READPAST, and it then waits on
+    // a row another session holds while holding locks of its own, a deadlock against a materializing insert or a second claim
+    // (SqlServerJobClaimShould).
     public string BuildClaimPendingSql(IClaimableTableSchema schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
@@ -175,15 +179,15 @@ public sealed class SqlServerDialect : ISqlDialect
             CultureInfo.InvariantCulture,
             """
             SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
-            UPDATE {0}
-            SET {2} = @ClaimingStatus, {4} = @ClaimedAt, {5} = @ClaimToken
-            WHERE {1} IN (
-                SELECT TOP (@BatchSize) {1} FROM {0} WITH (ROWLOCK, UPDLOCK, READPAST)
+            WITH due AS (
+                SELECT TOP (@BatchSize) {2}, {4}, {5} FROM {0} WITH (ROWLOCK, UPDLOCK, READPAST)
                 WHERE ({2} = @PendingStatus OR ({2} = @ClaimingStatus AND {4} <= @ClaimCutoff))
                   AND {3} <= @GraceCutoff
                   AND {6} <= @Now
                 ORDER BY {1}
             )
+            UPDATE due
+            SET {2} = @ClaimingStatus, {4} = @ClaimedAt, {5} = @ClaimToken
             """,
             schema.TableName,
             schema.IdColumn,
