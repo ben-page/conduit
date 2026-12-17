@@ -30,7 +30,8 @@ dotnet test --project tests/Conduit.Tests        # one project
 (cd tests/transport-ts && npm ci && npm test)    # the TS transport: strict tsc + vitest
 ```
 
-`global.json` selects Microsoft.Testing.Platform, so name a single project with `--project`.
+`global.json` selects Microsoft.Testing.Platform, so name a single project with `--project`. A run that selects no
+test fails with exit code 8 ("zero tests ran"), so a `--filter` that matches nothing is never a pass.
 
 ### Container-backed tests
 

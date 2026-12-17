@@ -131,6 +131,7 @@ Solution file is `Conduit.slnx` (.NET 10 format).
 
 ## Code Style
 
+- No process-global mutable state: a cross-cutting service (an `IConduitObserver`, a pipeline provider) comes from DI, where a singleton is one per host, so several hosts in one process (every test project runs several) stay isolated. `AsyncLocal` flow state such as `MessageContext.Current` is fine: it follows one dispatch.
 - Explicit variable names: `serviceProvider` not `sp`, `cancellationToken` not `ct`
 - Line breaks for control flow — don't put if-condition and body on the same line
 - MSTest v4 + AwesomeAssertions (FluentAssertions fork) for tests
