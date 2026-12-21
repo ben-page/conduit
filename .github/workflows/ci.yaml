@@ -17,7 +17,7 @@ name: CI
 # nuget.org uses Trusted Publishing: no stored API key. The job exchanges its
 # GitHub OIDC token (NuGet/login) for a one-hour key, which nuget.org grants
 # only to a run matching a policy on the nuget.org account (Trusted Publishing:
-# owner ben-page, repository conduit, workflow file ci.yml, environment
+# owner ben-page, repository conduit, workflow file ci.yaml, environment
 # release). The one secret is `NUGET_USER`, the nuget.org profile name that owns
 # the policy (not an email), stored on the `release` environment. GitHub
 # Packages uses GITHUB_TOKEN.
