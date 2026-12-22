@@ -22,8 +22,8 @@ Install Conduit and dispatch your first command in a single ASP.NET Core project
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Conduit.NET" Version="1.0.0-preview.1" />
-    <PackageReference Include="Conduit.NET.SourceGen" Version="1.0.0-preview.1" />
+    <PackageReference Include="Conduit.NET" Version="1.0.0-preview.2" />
+    <PackageReference Include="Conduit.NET.SourceGen" Version="1.0.0-preview.2" />
   </ItemGroup>
 </Project>
 ```

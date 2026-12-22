@@ -83,8 +83,8 @@ If the release itself fails (the database is unreachable), it is logged at Warni
 The inbox is part of `Conduit.Durability`. Register the persistence engine once on the `ConduitBuilder` (shared with the outbox, DLQ, audit trail, and jobs), then call `AddInbox()` (alongside `AddOutbox()` / `AddDeadLetterQueue()` if you use them):
 
 ```xml
-<PackageReference Include="Conduit.NET.Durability" Version="1.0.0-preview.1" />
-<PackageReference Include="Conduit.NET.Persistence.Sqlite" Version="1.0.0-preview.1" />
+<PackageReference Include="Conduit.NET.Durability" Version="1.0.0-preview.2" />
+<PackageReference Include="Conduit.NET.Persistence.Sqlite" Version="1.0.0-preview.2" />
 ```
 
 ```csharp

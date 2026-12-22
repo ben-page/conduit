@@ -4,7 +4,7 @@ All notable changes to Conduit are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 1.0.0-preview.2 — 2026-12-22
 
 ### Fixed
 
@@ -13,7 +13,7 @@ All notable changes to Conduit are recorded here. The format follows
   saw no caller and could refuse a request the wire admits
   ([#1](https://github.com/ben-page/conduit/issues/1)).
 
-## 1.0.0-preview.1 — Unreleased
+## 1.0.0-preview.1 — 2026-12-21
 
 The first public preview. The entries below are the changes since the earlier, unpublished builds.
 
