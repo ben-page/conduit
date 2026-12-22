@@ -224,6 +224,43 @@ public class PreflightWireRequestShould
         }
     }
 
+    [TestMethod]
+    [DataRow(false, DisplayName = "called at the edge")]
+    [DataRow(true, DisplayName = "called inside a handler")]
+    public async Task Its_checks_see_the_callers_properties(bool insideAHandler)
+    {
+        // Arrange -- a transport's context, carrying the caller an enricher stamped; an observer that must see nothing
+        await using var host = await StartHostAsync();
+        var payload = Payload(new PreflightCommand("admit"));
+        var collector = new ObservationCollector();
+        var caller = MessageContext.StartDispatchFromTransport(
+            "message", causationId: null, "conversation", new Dictionary<string, object?> { ["userId"] = "ada" });
+        if (insideAHandler)
+        {
+            caller = MessageContext.StartDispatch();
+        }
+
+        caller.AttachObserver(collector);
+        try
+        {
+            // Act
+            var preflight = await PreflightAsync(host, typeof(PreflightCommand).FullName!, payload);
+            var seen = Probe(host).CheckContexts.Should().ContainSingle().Which;
+
+            // Assert -- the caller's properties, in a context that is not the caller's and records nothing
+            preflight.Admitted.Should().BeTrue();
+            seen!.Properties.Should().Contain("userId", "ada");
+            seen.MessageId.Should().NotBe(caller.MessageId);
+            seen.HasObserver.Should().BeFalse();
+            collector.Collected.Should().BeEmpty();
+            MessageContext.Current.Should().BeSameAs(caller);
+        }
+        finally
+        {
+            MessageContext.RestoreContext(null);
+        }
+    }
+
     private static Task<TestHost> StartHostAsync(
         Action<ConduitBuilder>? configureConduit = null,
         Action<IServiceCollection>? configureServices = null)

@@ -949,10 +949,12 @@ public static partial class ConduitRuntime
     /// <remarks>
     /// It runs no other behavior (no transaction, no audit), not the contract's own <c>Validate</c>, and attaches no observer,
     /// so it records nothing. A preflight is no transport's message: the gates run under no context, as for a wire request no
-    /// transport identified (so an inbox gate records nothing), and the checks in a fresh one; the caller's context is current
-    /// again when it returns. A contract this host routes elsewhere is admitted once the gates pass -- the wire forwards it
-    /// unread, so its checks are the receiving host's. A name the host's registry does not list as a command or query is
-    /// answered as the wire answers an unknown type (<see cref="UnknownMessageType"/>: a <c>BadRequest</c> refusal).
+    /// transport identified (so an inbox gate records nothing), and the checks in a fresh one that carries the caller's
+    /// <see cref="MessageContext.Properties"/> (the caller's identity, say, which a check judges by) and none of its ids or
+    /// its observer; the caller's context is current again when it returns. A contract this host routes elsewhere is
+    /// admitted once the gates pass -- the wire forwards it unread, so its checks are the receiving host's. A name the
+    /// host's registry does not list as a command or query is answered as the wire answers an unknown type (<see
+    /// cref="UnknownMessageType"/>: a <c>BadRequest</c> refusal).
     /// </remarks>
     /// <param name="contractName">The request's wire type name (<see cref="Type.FullName"/>).</param>
     /// <param name="payload">The request as the wire carries it.</param>
@@ -980,6 +982,14 @@ public static partial class ConduitRuntime
                 services.GetServices<IInboundInterceptor>(),
                 async () =>
                 {
+                    if (callerContext?.Properties is { Count: > 0 } properties)
+                    {
+                        // The gates have run: the checks judge the caller, whom an IDispatchContextEnricher names in the
+                        // properties. Fresh ids and no observer, so still nothing is recorded.
+                        var id = Guid.NewGuid().ToString("N");
+                        MessageContext.StartDispatchFromTransport(id, causationId: null, conversationId: id, properties);
+                    }
+
                     await RunInboundChecksAsync(contractName, payload, services, logger, cancellationToken);
                     checksRan = true;
                     return null;
