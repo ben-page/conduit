@@ -4,6 +4,15 @@ All notable changes to Conduit are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- `ConduitRuntime.PreflightWireRequestAsync` runs the inbound checks with the caller's `MessageContext.Properties`. They
+  ran with none, so a check that reads the caller from them, such as the user id an `IDispatchContextEnricher` stamps,
+  saw no caller and could refuse a request the wire admits
+  ([#1](https://github.com/ben-page/conduit/issues/1)).
+
 ## 1.0.0-preview.1 — Unreleased
 
 The first public preview. The entries below are the changes since the earlier, unpublished builds.

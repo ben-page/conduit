@@ -1,5 +1,6 @@
 using Conduit.Exceptions;
 using Conduit.Middleware;
+using Conduit.Runtime;
 
 namespace Conduit.Tests.Support;
 
@@ -11,6 +12,7 @@ public sealed class PreflightCheckBehavior<TRequest, TResult>(PreflightProbe pro
     {
         ArgumentNullException.ThrowIfNull(next);
         probe.See("check");
+        probe.SeeCheck(MessageContext.Current);
         return (request as PreflightCommand)?.Verdict switch
         {
             "refuse" => throw new PreflightRefusal("locked"),
