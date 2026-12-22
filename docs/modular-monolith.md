@@ -34,8 +34,8 @@ module's handlers.
 
 ```text
 Web (composition root)
- ├─ PackageReference  Conduit.NET            1.0.0-preview.1
- ├─ PackageReference  Conduit.NET.SourceGen  1.0.0-preview.1   (the one generator)
+ ├─ PackageReference  Conduit.NET            1.0.0-preview.2
+ ├─ PackageReference  Conduit.NET.SourceGen  1.0.0-preview.2   (the one generator)
  ├─ ProjectReference  Orders.Application   (handlers: references Conduit.NET, not Conduit.NET.SourceGen)
  ├─ ProjectReference  Sales.Application    (handlers: references Conduit.NET, not Conduit.NET.SourceGen)
  └─ ProjectReference  Hr.Application       (handlers: references Conduit.NET, not Conduit.NET.SourceGen)
@@ -45,14 +45,14 @@ Orders.Contracts, Sales.Contracts, ...      (messages only: reference Conduit.NE
 
 ```xml
 <!-- Web.csproj, the composition root -->
-<PackageReference Include="Conduit.NET" Version="1.0.0-preview.1" />
-<PackageReference Include="Conduit.NET.SourceGen" Version="1.0.0-preview.1" />
+<PackageReference Include="Conduit.NET" Version="1.0.0-preview.2" />
+<PackageReference Include="Conduit.NET.SourceGen" Version="1.0.0-preview.2" />
 
 <!-- Orders.Application.csproj, a module with handlers -->
-<PackageReference Include="Conduit.NET" Version="1.0.0-preview.1" />
+<PackageReference Include="Conduit.NET" Version="1.0.0-preview.2" />
 
 <!-- Orders.Contracts.csproj, a library that only declares messages -->
-<PackageReference Include="Conduit.NET.Contracts" Version="1.0.0-preview.1" />
+<PackageReference Include="Conduit.NET.Contracts" Version="1.0.0-preview.2" />
 ```
 
 A module assembly references the `Conduit.NET` runtime package, which holds the handler interfaces
